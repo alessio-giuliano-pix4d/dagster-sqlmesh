@@ -72,6 +72,7 @@ class DagsterSQLMeshController(SQLMeshController[ContextCls]):
                         "sqlmesh",
                         translator.get_context_dialect(context).lower(),
                     },
+                    description=model.description,
                 )
                 internal_asset_deps_map[model_key] = internal_asset_deps
 
