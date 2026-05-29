@@ -1,10 +1,9 @@
 # pyright: reportPrivateImportUsage=false
 import logging
 
-from dagster_sqlmesh.controller.base import (
-    ContextCls,
-    SQLMeshController,
-)
+from dagster import TableColumn, TableSchema
+
+from dagster_sqlmesh.controller.base import ContextCls, SQLMeshController
 from dagster_sqlmesh.translator import SQLMeshDagsterTranslator
 from dagster_sqlmesh.types import (
     ConvertibleToAssetDep,
@@ -61,6 +60,31 @@ class DagsterSQLMeshController(SQLMeshController[ContextCls]):
                         # create an external dep
                         deps_map[table] = translator.create_asset_dep(key=key)
 
+                def get_column_type(column: str) -> str:
+                    # FIXME: Maybe return unknown when no info?
+                    dict_ = model.columns_to_types
+
+                    if not dict_:
+                        return "text"
+
+                    type_ = dict_.get(column)
+
+                    if type_ is None:
+                        return "text"
+
+                    return str(type_)
+
+
+                table_schema = TableSchema(
+                    columns=[
+                        TableColumn(
+                            column,
+                            type=(get_column_type(column)),
+                            description=description,
+                        )
+                        for column, description in model.column_descriptions.items()
+                    ]
+                )
                 model_key = translator.get_asset_key_str(model.fqn)
                 asset_outs[model_key] = translator.create_asset_out(
                     model_key=model_key,
@@ -73,6 +97,7 @@ class DagsterSQLMeshController(SQLMeshController[ContextCls]):
                         translator.get_context_dialect(context).lower(),
                     },
                     description=model.description,
+                    metadata={"dagster/column_schema": table_schema},
                 )
                 internal_asset_deps_map[model_key] = internal_asset_deps
 
