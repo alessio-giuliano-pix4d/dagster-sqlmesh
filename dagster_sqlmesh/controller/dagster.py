@@ -60,29 +60,30 @@ class DagsterSQLMeshController(SQLMeshController[ContextCls]):
                         # create an external dep
                         deps_map[table] = translator.create_asset_dep(key=key)
 
+                columns_to_types = model.columns_to_types
+                column_descriptions = model.column_descriptions
+
                 def get_column_type(column: str) -> str:
-                    # FIXME: Maybe return unknown when no info?
-                    dict_ = model.columns_to_types
-
-                    if not dict_:
+                    if not columns_to_types:
                         return "text"
 
-                    type_ = dict_.get(column)
-
-                    if type_ is None:
-                        return "text"
+                    type_ = columns_to_types.get(column, "text")
 
                     return str(type_)
 
+
+                columns = list(column_descriptions.keys())
+                if columns_to_types is not None:
+                    columns += list(columns_to_types.keys())
 
                 table_schema = TableSchema(
                     columns=[
                         TableColumn(
                             column,
                             type=(get_column_type(column)),
-                            description=description,
+                            description=column_descriptions.get(column, "MISSING DESCRIPTION"),
                         )
-                        for column, description in model.column_descriptions.items()
+                        for column in columns
                     ]
                 )
                 model_key = translator.get_asset_key_str(model.fqn)
